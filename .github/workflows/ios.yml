@@ -1,0 +1,19 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-latest
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup target add aarch64-apple-ios
+      - run: cargo rustc --release --lib --target aarch64-apple-ios --crate-type staticlib
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen
+      - run: xcodebuild -project ios/GarenaAvatar.xcodeproj -scheme GarenaAvatar -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: mkdir Payload && cp -R build/Build/Products/Release-iphoneos/GarenaAvatar.app Payload/ && zip -qr GarenaAvatar-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GarenaAvatar-ipa
+          path: GarenaAvatar-unsigned.ipa
