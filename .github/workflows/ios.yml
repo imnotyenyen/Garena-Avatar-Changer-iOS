@@ -2,7 +2,7 @@ name: Build IPA
 on: [push, workflow_dispatch]
 jobs:
   ipa:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     steps:
