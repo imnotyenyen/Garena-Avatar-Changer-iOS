@@ -13,7 +13,7 @@ struct Reply: Decodable {
 }
 
 /// Runs blocking Rust work on a thread with a large stack (wasm needs it).
-func background<T>(_ work: @escaping () -> T) async -> T {
+func onBigStack<T>(_ work: @escaping () -> T) async -> T {
     await withCheckedContinuation { done in
         let thread = Thread { done.resume(returning: work()) }
         thread.stackSize = 8 << 20
@@ -101,7 +101,7 @@ struct ContentView: View {
             .onChange(of: item) { picked in
                 Task {
                     guard let raw = try? await picked?.loadTransferable(type: Data.self) else { return }
-                    image = await background { prepare(raw) }
+                    image = await onBigStack { prepare(raw) }
                     status = image == nil ? "Không đọc được ảnh." : ""
                 }
             }
@@ -128,7 +128,7 @@ struct ContentView: View {
         busy = true
         status = ""
         Task {
-            let r = await background(work)
+            let r = await onBigStack(work)
             busy = false
             answer = ""
             captcha = nil
