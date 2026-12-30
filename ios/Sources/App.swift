@@ -180,9 +180,6 @@ struct SettingsView: View {
                 }.frame(maxWidth: .infinity).card()
             }.padding(18)
         }
-        .overlay { if done { celebration.transition(.scale.combined(with: .opacity)) } }
-        .sheet(isPresented: $settings) { SettingsView(dark: dark) }
-        .onReceive(clock) { hour = Calendar.current.component(.hour, from: $0) }
         .tint(accent)
         .preferredColorScheme(dark ? .dark : .light)
     }
