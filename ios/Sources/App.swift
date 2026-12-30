@@ -49,70 +49,145 @@ func prepare(_ raw: Data) -> Data? {
     return Data(bytes: out, count: n)
 }
 
-let messages = [
-    "login_rejected": "Sai tài khoản hoặc mật khẩu.",
-    "network_error": "Lỗi mạng, thử lại nhé.",
-    "captcha_fetch_failed": "Không tải được mã xác minh.",
-    "invalid_image": "Ảnh không hợp lệ."
-]
+let sky = Color(red: 0.62, green: 0.85, blue: 1.0)
+let accent = Color(UIColor { $0.userInterfaceStyle == .dark
+    ? UIColor(red: 0.55, green: 0.83, blue: 1, alpha: 1)
+    : UIColor(red: 0.02, green: 0.47, blue: 0.76, alpha: 1) })
 
-let accent = Color(red: 0.49, green: 0.81, blue: 0.98)
-let deep = Color(red: 0.05, green: 0.47, blue: 0.75)
-let frames = ["career1": 1, "heart": 1, "boba": 1, "chao": 9, "hug": 1, "outfit1": 1, "outfit2": 1, "outfit3": 1, "outfit4": 1, "outfit5": 1, "outfit6": 1, "party": 1, "peek": 1, "phone": 1, "swim": 1]
-let messagesEn = ["login_rejected": "Wrong account or password.", "network_error": "Network error, try again.", "captcha_fetch_failed": "Could not load the code.", "invalid_image": "Invalid photo."]
+func t(_ vi: String, _ en: String) -> String { UserDefaults.standard.bool(forKey: "en") ? en : vi }
 
+func message(_ code: String) -> String {
+    switch code {
+    case "login_rejected": return t("Sai tài khoản hoặc mật khẩu.", "Wrong account or password.")
+    case "network_error": return t("Lỗi mạng, thử lại nhé.", "Network error, please retry.")
+    case "captcha_fetch_failed": return t("Không tải được mã xác minh.", "Could not load the captcha.")
+    case "invalid_image": return t("Ảnh không hợp lệ.", "Invalid image.")
+    default: return t("Lỗi: ", "Error: ") + code
+    }
+}
+
+/// A bundled picture; animated ones have several numbered frames.
 struct Sticker: View {
     let name: String
     let width: CGFloat
-    @State private var up = false
+    var frames = 1
     var body: some View {
-        Group {
-            if (frames[name] ?? 1) == 1 {
-                picture(0)
-            } else {
-                TimelineView(.periodic(from: .now, by: 0.12)) { time in
-                    picture(Int(time.date.timeIntervalSinceReferenceDate / 0.12) % (frames[name] ?? 1))
-                }
+        if frames == 1 {
+            picture(0)
+        } else {
+            TimelineView(.periodic(from: .now, by: 0.12)) { time in
+                picture(Int(time.date.timeIntervalSinceReferenceDate / 0.12) % frames)
             }
         }
-        .frame(width: width)
-        .fixedSize(horizontal: false, vertical: true)
-        .offset(y: up ? -4 : 3)
-        .onAppear { withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { up = true } }
     }
-    func picture(_ n: Int) -> some View {
-        Image(uiImage: UIImage(named: "\(name)\(n).png") ?? UIImage()).resizable().scaledToFit()
+    func picture(_ i: Int) -> some View {
+        Image(uiImage: UIImage(named: "\(name)\(i).png") ?? UIImage()).resizable().scaledToFit().frame(maxWidth: width)
+    }
+}
+
+struct Floating: ViewModifier {
+    @State private var up = false
+    func body(content: Content) -> some View {
+        content.offset(y: up ? -5 : 5)
+            .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: up)
+            .onAppear { up = true }
+    }
+}
+
+struct SupportButton: View {
+    @Environment(\.openURL) private var openURL
+    @AppStorage("en") private var en = false
+    @State private var tick = 0
+    private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if tick % 15 >= 10 {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(en ? "Contact support" : "Liên hệ hỗ trợ").font(.footnote.bold())
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .foregroundStyle(.black).background(sky, in: Capsule())
+                    Circle().fill(sky).frame(width: 10, height: 10).padding(.trailing, 34)
+                    Circle().fill(sky).frame(width: 6, height: 6).padding(.trailing, 44)
+                }
+                .transition(.scale(scale: 0.3, anchor: .bottomTrailing).combined(with: .opacity))
+            }
+            Button {
+                beep()
+                if let u = URL(string: zalo) { openURL(u) }
+            } label: { Sticker(name: "hotro", width: 92, frames: 9).frame(width: 92) }
+        }
+        .padding(10)
+        .onReceive(clock) { _ in withAnimation(.spring()) { tick += 1 } }
     }
 }
 
 struct SettingsView: View {
-    @AppStorage("en") private var en = false
-    @AppStorage("dark") private var dark = false
+    let dark: Bool
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("en") private var en = false
+    @AppStorage("theme") private var theme = 0
+    @State private var copied = false
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Image(uiImage: UIImage(named: "logo.png") ?? UIImage())
-                    .resizable().frame(width: 100, height: 100).clipShape(RoundedRectangle(cornerRadius: 26))
-                Text("Garena Avatar").font(.title2.bold())
-                Text("YOUNJ (YENIUOI), 1.0").foregroundStyle(.secondary)
-                Text(en ? "Change your Garena avatar right on iPhone." : "Đổi avatar Garena ngay trên iPhone.")
-                Label("Admin: Khổng Mạnh Yên", systemImage: "person.crop.circle.fill").font(.headline)
-                Text("Zalo: 0981.309.921\nTelegram: @younj_icloud").multilineTextAlignment(.center)
-                Picker("Language", selection: $en) {
-                    Text("Tiếng Việt").tag(false)
-                    Text("English").tag(true)
-                }.pickerStyle(.segmented)
-                Toggle(en ? "Dark mode" : "Giao diện tối", isOn: $dark)
-                Sticker(name: "hug", width: 160)
-                Button(en ? "Done" : "Xong") { beep(); dismiss() }.buttonStyle(MainButton())
-            }
-            .padding(24)
+                HStack {
+                    Text(en ? "Settings" : "Cài đặt").font(.title2.bold())
+                    Spacer()
+                    Button { beep(); dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title) }
+                }
+                VStack(spacing: 8) {
+                    Image(uiImage: UIImage(named: "logo.png") ?? UIImage()).resizable()
+                        .frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 24))
+                    Text("Garena Avatar").font(.title3.bold())
+                    Text("YOUNJ (YENIUOI) · iOS 1.0").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Admin: Khổng Mạnh Yên").font(.headline)
+                    Text(en ? "Change your Garena avatar right on your iPhone." : "Đổi avatar Garena ngay trên iPhone.")
+                }.frame(maxWidth: .infinity).card()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(en ? "Language" : "Ngôn ngữ").font(.headline)
+                    Picker("", selection: $en) {
+                        Text("Tiếng Việt").tag(false)
+                        Text("English").tag(true)
+                    }.pickerStyle(.segmented)
+                    Text(en ? "Appearance" : "Giao diện").font(.headline)
+                    Picker("", selection: $theme) {
+                        Text(en ? "Auto" : "Tự động").tag(0)
+                        Text(en ? "Light" : "Sáng").tag(1)
+                        Text(en ? "Dark" : "Tối").tag(2)
+                    }.pickerStyle(.segmented)
+                    Text(en ? "Auto: dark from 18:00 to 07:00." : "Tự động: tối từ 18:00 đến 07:00.").font(.caption)
+                }.card()
+                Label(en ? "Selling this app in any form is strictly forbidden." : "CẤM BUÔN BÁN DƯỚI MỌI HÌNH THỨC.",
+                      systemImage: "hand.raised.fill")
+                    .font(.headline).foregroundStyle(.red).multilineTextAlignment(.leading)
+                    .card().overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.red.opacity(0.7), lineWidth: 2))
+                VStack(spacing: 8) {
+                    Sticker(name: "boba", width: 150).modifier(Floating())
+                    HStack {
+                        Sticker(name: "gold", width: 34)
+                        Text(en ? "Buy YOUNJ a coffee" : "Ủng hộ YOUNJ LY CAFE").font(.title3.bold())
+                        Sticker(name: "gold", width: 34)
+                    }
+                    Text("MB Bank").font(.headline).foregroundStyle(accent)
+                    Text("150313").font(.system(size: 36, weight: .heavy, design: .monospaced))
+                    Text((en ? "Account holder: " : "Chủ tài khoản: ") + "KHONG MANH YEN").font(.subheadline)
+                    Button(copied ? (en ? "Copied!" : "Đã sao chép!") : (en ? "Copy account number" : "Sao chép số tài khoản")) {
+                        beep()
+                        UIPasteboard.general.string = "150313"
+                        copied = true
+                    }.buttonStyle(MainButton())
+                    Sticker(name: "heart", width: 110)
+                }.frame(maxWidth: .infinity).card()
+            }.padding(18)
         }
-        .tint(deep)
+        .overlay { if done { celebration.transition(.scale.combined(with: .opacity)) } }
+        .sheet(isPresented: $settings) { SettingsView(dark: dark) }
+        .onReceive(clock) { hour = Calendar.current.component(.hour, from: $0) }
+        .tint(accent)
         .preferredColorScheme(dark ? .dark : .light)
     }
 }
+
 let repo = "https://github.com/imnotyenyen/Garena-Avatar-Changer-iOS"
 let zalo = "https://zalo.me/0981309921"
 
@@ -145,12 +220,13 @@ struct MainButton: ButtonStyle {
 }
 
 struct ContentView: View {
-    @AppStorage("dark") private var dark = false
+    @AppStorage("theme") private var theme = 0
     @AppStorage("en") private var en = false
+    @State private var hour = Calendar.current.component(.hour, from: Date())
     @State private var settings = false
-    @State private var party = false
-    @State private var spin = false
-    func t(_ vi: String, _ english: String) -> String { en ? english : vi }
+    @State private var done = false
+    private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+    private var dark: Bool { theme == 2 || (theme == 0 && (hour >= 18 || hour < 7)) }
     @Environment(\.openURL) private var openURL
     @State private var item: PhotosPickerItem?
     @State private var image: Data?
@@ -167,23 +243,17 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [accent.opacity(dark ? 0.22 : 0.3), Color(.systemBackground), Color(.systemBackground)],
+            LinearGradient(colors: [sky.opacity(dark ? 0.2 : 0.55), Color(.systemBackground), Color(.systemBackground)],
                            startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 18) {
                     header
                     photoCard
-                    Sticker(name: "peek", width: 150).padding(.bottom, -30).zIndex(1)
                     loginCard
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(1..<7, id: \.self) { Sticker(name: "outfit\($0)", width: 110) }
-                        }.padding(.vertical, 8)
-                    }
                     contactCard
                     warningCard
-                    Sticker(name: "swim", width: UIScreen.main.bounds.width - 36)
                     footer
+                    Sticker(name: "swim", width: 700)
                 }
                 .padding(18)
                 .padding(.bottom, 70)
@@ -191,15 +261,17 @@ struct ContentView: View {
                 .opacity(shown ? 1 : 0)
             }
             .scrollDismissesKeyboard(.interactively)
+            .id(en)
         }
         .safeAreaInset(edge: .top) { topBar }
-        .overlay(alignment: .bottomTrailing) { support }
+        .overlay(alignment: .bottomTrailing) { SupportButton() }
         .overlay(alignment: .top) { toastView }
-        .overlay { if busy { ProgressView(t("Đang xử lý…", "Working…")).padding(28).glass() } }
+        .overlay { if busy { ProgressView("Đang xử lý…").padding(28).glass() } }
         .overlay { if welcome { popup.transition(.scale(scale: 0.85).combined(with: .opacity)) } }
-        .tint(deep)
-        .sheet(isPresented: $settings) { SettingsView() }
-        .overlay { if party { Sticker(name: "party", width: 300).allowsHitTesting(false).transition(.scale) } }
+        .overlay { if done { celebration.transition(.scale.combined(with: .opacity)) } }
+        .sheet(isPresented: $settings) { SettingsView(dark: dark) }
+        .onReceive(clock) { hour = Calendar.current.component(.hour, from: $0) }
+        .tint(accent)
         .preferredColorScheme(dark ? .dark : .light)
         .onAppear { withAnimation(.spring(response: 0.7).delay(0.1)) { shown = true } }
         .onChange(of: item) { picked in
@@ -207,7 +279,7 @@ struct ContentView: View {
                 guard let raw = try? await picked?.loadTransferable(type: Data.self) else { return }
                 let out = await onBigStack { prepare(raw) }
                 withAnimation(.spring()) { image = out }
-                show(out == nil ? t("Không đọc được ảnh.", "Could not read the photo.") : t("Ảnh đã sẵn sàng", "Photo ready"), out != nil)
+                show(out == nil ? t("Không đọc được ảnh.", "Could not read the image.") : t("Ảnh đã sẵn sàng", "Image ready"), out != nil)
             }
         }
     }
@@ -218,16 +290,15 @@ struct ContentView: View {
                 .resizable().frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 11))
             Text("YOUNJ (YENIUOI)").font(.system(.headline, design: .rounded).weight(.heavy))
             Spacer()
-            Button { beep(); settings = true } label: {
-                Image(systemName: "gearshape.fill").frame(width: 40, height: 40).glass(20)
-            }
             Button {
                 beep()
-                withAnimation(.easeInOut) { dark.toggle() }
+                withAnimation(.easeInOut) { theme = dark ? 1 : 2 }
             } label: {
                 Image(systemName: dark ? "sun.max.fill" : "moon.fill").frame(width: 40, height: 40).glass(20)
             }
-            .accessibilityLabel("Đổi giao diện sáng tối")
+            Button { beep(); settings = true } label: {
+                Image(systemName: "gearshape.fill").frame(width: 40, height: 40).glass(20)
+            }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .glass(30)
@@ -236,52 +307,101 @@ struct ContentView: View {
 
     var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("AVATAR STUDIO").font(.caption.bold()).tracking(3).foregroundStyle(deep)
+            Text("KHỔNG MẠNH YÊN").font(.caption.bold()).tracking(3).foregroundStyle(accent)
             Text("Garena Avatar").font(.system(.largeTitle, design: .rounded).bold())
-            Text(t("Đổi ảnh đại diện Garena. Gọn nhẹ, không cần cài thêm gì.", "Change your Garena avatar. Light and simple, nothing else to install.")).foregroundStyle(.secondary)
+            Text(t("Đổi ảnh đại diện Garena. Gọn nhẹ, không cần cài thêm gì.", "Change your Garena avatar. Light and simple.")).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .topTrailing) { Sticker(name: "peek", width: 96).offset(y: -12) }
     }
 
     var photoCard: some View {
         PhotosPicker(selection: $item, matching: .images) {
             VStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .stroke(AngularGradient(colors: [accent, .white, deep, .mint, accent], center: .center), lineWidth: 7)
-                        .rotationEffect(.degrees(spin ? 360 : 0))
-                    Circle().fill(accent.opacity(0.18)).padding(10)
-                    if let image, let ui = UIImage(data: image) {
-                        Image(uiImage: ui).resizable().scaledToFill().clipShape(Circle()).padding(10)
-                            .transition(.scale.combined(with: .opacity))
-                    } else {
-                        Sticker(name: "phone", width: 140)
+                photoStage
+                Label(image == nil ? t("Chọn ảnh từ thư viện", "Choose from library") : t("Đổi ảnh khác", "Change photo"),
+                      systemImage: "photo.on.rectangle.angled")
+                    .font(.headline).foregroundStyle(.black)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(LinearGradient(colors: [sky, Color(red: 0.4, green: 0.72, blue: 1)], startPoint: .leading, endPoint: .trailing), in: Capsule())
+                    .shadow(color: sky.opacity(0.6), radius: 12, y: 5)
+                HStack {
+                    ForEach(["512 × 512", "HEIC · PNG · JPG", t("Tự căn giữa", "Auto crop")], id: \.self) { chip in
+                        Text(chip).font(.caption2.bold()).foregroundStyle(Color.primary)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(sky.opacity(0.25), in: Capsule())
                     }
                 }
-                .frame(width: 200, height: 200)
-                .overlay(alignment: .topTrailing) { Sticker(name: "heart", width: 58) }
-                Text(image == nil ? t("Chạm để chọn ảnh", "Tap to pick a photo") : t("Ảnh đã sẵn sàng", "Photo ready")).font(.title3.bold())
-                Text("512 × 512 px").font(.caption).foregroundStyle(.secondary)
-                Label(image == nil ? t("Chọn ảnh", "Choose photo") : t("Đổi ảnh", "Change photo"), systemImage: "photo.badge.plus")
-                    .font(.headline).foregroundStyle(Color.black)
-                    .padding(.horizontal, 24).padding(.vertical, 12)
-                    .background(accent, in: Capsule())
             }
-            .frame(maxWidth: .infinity)
-            .padding(22)
-            .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(deep.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [9, 7])))
-            .glass()
         }
-        .buttonStyle(.plain)
         .simultaneousGesture(TapGesture().onEnded { beep() })
-        .onAppear { withAnimation(.linear(duration: 6).repeatForever(autoreverses: false)) { spin = true } }
+        .card()
+    }
+
+    var photoStage: some View {
+        ZStack {
+            LinearGradient(colors: dark
+                ? [Color(red: 0.07, green: 0.14, blue: 0.32), Color(red: 0.2, green: 0.45, blue: 0.7)]
+                : [Color(red: 0.5, green: 0.78, blue: 1), Color(red: 0.88, green: 0.96, blue: 1)],
+                startPoint: .top, endPoint: .bottom)
+            decor(dark ? "moon.stars.fill" : "sun.max.fill", 34, -122, -140, .yellow)
+            decor("cloud.fill", 70, 112, -118, .white.opacity(0.8))
+            decor("cloud.fill", 100, -118, 118, .white.opacity(0.7))
+            decor("cloud.fill", 80, 124, 140, .white.opacity(0.55))
+            decor("sparkles", 28, 126, -30, .white)
+            decor("sparkle", 22, -132, -34, .white)
+
+            RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.55))
+                .frame(width: 210, height: 256).rotationEffect(.degrees(-10)).offset(x: -16)
+            RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.75))
+                .frame(width: 210, height: 256).rotationEffect(.degrees(8)).offset(x: 16)
+
+            VStack(spacing: 8) {
+                ZStack {
+                    Color(red: 0.86, green: 0.94, blue: 1)
+                    if let image, let ui = UIImage(data: image) {
+                        Image(uiImage: ui).resizable().scaledToFill()
+                            .transition(.scale(scale: 1.3).combined(with: .opacity))
+                    } else {
+                        Sticker(name: "phone", width: 196).modifier(Floating())
+                    }
+                }
+                .frame(width: 204, height: 204)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                Text(image == nil ? t("Chạm để thêm ảnh 📸", "Tap to add a photo 📸") : t("Xinh quá đi! 💙", "Looking great! 💙"))
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                    .foregroundStyle(Color(red: 0.1, green: 0.25, blue: 0.45))
+            }
+            .padding(10).padding(.bottom, 4)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: 3).fill(sky.opacity(0.85))
+                    .frame(width: 84, height: 24).rotationEffect(.degrees(-4)).offset(y: -12)
+            }
+            .rotationEffect(.degrees(image == nil ? -3 : 2))
+            .shadow(color: .black.opacity(0.25), radius: 18, y: 10)
+
+            if image != nil {
+                Sticker(name: "phone", width: 112).modifier(Floating())
+                    .offset(x: 100, y: 112)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 340)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.6), lineWidth: 1.5))
+    }
+
+    func decor(_ symbol: String, _ size: CGFloat, _ x: CGFloat, _ y: CGFloat, _ color: Color) -> some View {
+        Image(systemName: symbol).font(.system(size: size)).foregroundStyle(color).offset(x: x, y: y)
     }
 
     var loginCard: some View {
         VStack(spacing: 12) {
             if let captcha {
                 Image(uiImage: captcha.image).resizable().scaledToFit().frame(height: 80)
-                TextField(t("Nhập mã trong ảnh", "Enter the code in the image"), text: $answer)
+                TextField(t("Nhập mã trong ảnh", "Type the code"), text: $answer)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().field()
                 Button(t("Xác minh", "Verify")) { beep(); verify() }.buttonStyle(MainButton()).disabled(answer.isEmpty)
                 Button(t("Huỷ", "Cancel")) { beep(); gat_cancel(captcha.handle); self.captcha = nil }
@@ -303,7 +423,7 @@ struct ContentView: View {
                     .buttonStyle(MainButton())
                     .disabled(image == nil || account.isEmpty || password.isEmpty || busy)
             }
-            Label(t("Tài khoản và mật khẩu KHÔNG được lưu. Các bạn yên tâm!", "Your account and password are NOT saved. No worries!"), systemImage: "checkmark.shield.fill")
+            Label(t("Tài khoản và mật khẩu KHÔNG được lưu. Các bạn yên tâm!", "Your account and password are NOT saved."), systemImage: "checkmark.shield.fill")
                 .font(.subheadline.bold()).foregroundStyle(.green)
                 .padding(14).frame(maxWidth: .infinity)
                 .background(Color.green.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
@@ -322,17 +442,17 @@ struct ContentView: View {
 
     var contactCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Text("Khổng Mạnh Yên").font(.title3.bold()); Spacer(); Sticker(name: "boba", width: 90) }
-            Text(t("Admin của YOUNJ (YENIUOI), người làm bản iOS này để bạn đổi avatar Garena ngay trên iPhone.", "Admin of YOUNJ (YENIUOI), who made this iOS version so you can change your Garena avatar on iPhone."))
+            Text("Khổng Mạnh Yên").font(.title3.bold())
+            Sticker(name: "hug", width: 170).frame(maxWidth: .infinity)
+            Text(t("Admin của YOUNJ (YENIUOI), người làm bản iOS này để bạn đổi avatar Garena ngay trên iPhone.", "Admin of YOUNJ (YENIUOI), maker of this iOS version."))
             Text(t("Cách dùng", "How to use")).font(.headline)
-            Sticker(name: "career1", width: 34)
-            Text(t("1. Chọn ảnh bạn thích.\n2. Nhập tài khoản và mật khẩu Garena.\n3. Bấm Đổi avatar, nhập mã xác minh nếu được hỏi.", "1. Pick a photo.\n2. Enter your Garena account and password.\n3. Tap Change avatar and enter the code if asked."))
-            Text(t("Vì sao bạn có thể yên tâm", "Why you can feel safe")).font(.headline)
-            Text(t("• App không ghi mật khẩu vào máy.\n• Đăng nhập gửi thẳng tới Garena, không qua máy chủ của admin.\n• Mã nguồn công khai để bạn tự kiểm tra. Riêng module ký gói tin (sign_cos.wasm) là file đóng gói sẵn.", "• The app never writes your password to the device.\n• Login goes straight to Garena, not through the admin's server.\n• The source is public. Only the packet signing module (sign_cos.wasm) is prebuilt."))
-            link(t("Xem mã nguồn trên GitHub", "View source on GitHub"), "link", repo)
+            Text(t("1. Chọn ảnh bạn thích.\n2. Nhập tài khoản và mật khẩu Garena.\n3. Bấm Đổi avatar, nhập mã xác minh nếu được hỏi.", "1. Pick a photo.\n2. Enter your Garena account and password.\n3. Tap Change avatar, solve the captcha if asked."))
+            Text(t("Vì sao bạn có thể yên tâm", "Why you can relax")).font(.headline)
+            Text(t("• App không ghi mật khẩu vào máy.\n• Đăng nhập gửi thẳng tới Garena, không qua máy chủ của admin.\n• Mã nguồn công khai để bạn tự kiểm tra. Riêng module ký gói tin (sign_cos.wasm) là file đóng gói sẵn.", "• The app does not store your password.\n• Login goes straight to Garena, not through the admin.\n• The source is public. The signing module (sign_cos.wasm) is a prebuilt binary."))
+            link(t("Xem mã nguồn trên GitHub", "Source code on GitHub"), "link", repo)
             link("Zalo: 0981.309.921", "message.fill", zalo)
             link("Telegram: @younj_icloud", "paperplane.fill", "https://t.me/younj_icloud")
-            Text(t("Dựa trên dự án mã nguồn mở của Yakayna (giấy phép MIT).", "Based on Yakayna's open source project (MIT license).")).font(.caption).foregroundStyle(.secondary)
+            Text("Dựa trên dự án mã nguồn mở của Yakayna (giấy phép MIT).").font(.caption).foregroundStyle(.secondary)
         }
         .card()
     }
@@ -340,7 +460,7 @@ struct ContentView: View {
     var warningCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Warning", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(.yellow)
-            Text(t("Đây là dự án không chính thức, không liên kết với Garena. Chỉ dùng với tài khoản của chính bạn. Giao thức có thể thay đổi bất cứ lúc nào và việc dùng công cụ không chính thức có thể không nằm trong Điều khoản dịch vụ của Garena — hãy cân nhắc trước khi dùng.", "This is an unofficial project, not affiliated with Garena. Use it only with your own account. The protocol may change at any time, and unofficial tools may not be allowed by Garena's Terms of Service. Think before using it."))
+            Text(t("Đây là dự án không chính thức, không liên kết với Garena. Chỉ dùng với tài khoản của chính bạn. Giao thức có thể thay đổi bất cứ lúc nào và việc dùng công cụ không chính thức có thể không nằm trong Điều khoản dịch vụ của Garena — hãy cân nhắc trước khi dùng.", "Unofficial project, not affiliated with Garena. Use only with your own account. The protocol may change at any time, and unofficial tools may not be allowed by Garena's Terms of Service."))
                 .font(.footnote)
         }
         .card()
@@ -349,29 +469,25 @@ struct ContentView: View {
 
     var footer: some View {
         VStack(spacing: 10) {
-            Text(t("Lưu ý: Mọi tài nguyên và liên kết trên website đều được sưu tầm từ cộng đồng. Bản quyền thuộc về tác giả gốc.", "Note: All resources and links on the website are collected from the community. Copyright belongs to the original authors."))
+            Text(t("Lưu ý: Mọi tài nguyên và liên kết trên website đều được sưu tầm từ cộng đồng. Bản quyền thuộc về tác giả gốc.", "Note: resources and links are collected from the community. Rights belong to the original authors."))
                 .font(.footnote)
-            Sticker(name: "heart", width: 70)
             Text("© 2027 Khổng Mạnh Yên").font(.system(.title3, design: .rounded).weight(.heavy))
-                .foregroundStyle(LinearGradient(colors: [deep, accent, .mint], startPoint: .leading, endPoint: .trailing))
+                .foregroundStyle(LinearGradient(colors: [accent, .pink, .purple], startPoint: .leading, endPoint: .trailing))
         }
         .multilineTextAlignment(.center)
         .padding(22).frame(maxWidth: .infinity).glass()
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(LinearGradient(colors: [deep, accent, .mint], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(LinearGradient(colors: [accent, .pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2))
     }
 
-    var support: some View {
-        Button {
-            beep()
-            if let u = URL(string: zalo) { openURL(u) }
-        } label: {
-            TimelineView(.periodic(from: .now, by: 0.12)) { time in
-                let n = Int(time.date.timeIntervalSinceReferenceDate / 0.12) % 9
-                Image(uiImage: UIImage(named: "hotro\(n).png") ?? UIImage()).resizable().scaledToFit().frame(width: 92)
-            }
+    var celebration: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Sticker(name: "party", width: 230).modifier(Floating())
+                Text(t("Đã đổi avatar! 🎉", "Avatar changed! 🎉")).font(.title2.bold())
+                Button("OK") { beep(); withAnimation { done = false } }.buttonStyle(MainButton())
+            }.padding(24).glass(34).padding(28)
         }
-        .padding(10)
-        .accessibilityLabel("Hỗ trợ qua Zalo")
     }
 
     @ViewBuilder var toastView: some View {
@@ -387,10 +503,10 @@ struct ContentView: View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 12) {
-                Sticker(name: "chao", width: 200)
-                Text("Welcome!").font(.system(.largeTitle, design: .rounded).weight(.heavy)).foregroundStyle(deep)
-                Text(t("Đổi avatar Garena trên iOS\nAdmin: KHỔNG MẠNH YÊN", "Garena avatar changer for iOS\nAdmin: KHỔNG MẠNH YÊN")).font(.headline)
-                Text(t("Mở app, chọn ảnh, nhập tài khoản và mật khẩu Garena, bấm Đổi avatar. Toàn bộ phần khó (đăng nhập, ký gói tin, tải ảnh lên Garena) app tự lo.", "Open the app, pick a photo, enter your Garena login and tap Change avatar. The app handles the hard part: login, packet signing and upload."))
+                Sticker(name: "chao", width: 240, frames: 9).frame(height: 120)
+                Text("Welcome!").font(.system(.largeTitle, design: .rounded).weight(.heavy)).foregroundStyle(accent)
+                Text(t("Đổi avatar Garena trên iOS", "Garena avatar changer for iOS") + "\nAdmin: KHỔNG MẠNH YÊN").font(.headline)
+                Text(t("Mở app, chọn ảnh, nhập tài khoản và mật khẩu Garena, bấm Đổi avatar. Toàn bộ phần khó (đăng nhập, ký gói tin, tải ảnh lên Garena) app tự lo.", "Pick a photo, sign in and tap Change avatar. The app handles the rest."))
                 Text("Zalo: 0981.309.921\nTelegram: @younj_icloud").font(.subheadline).foregroundStyle(.secondary)
                 Button(t("Bắt đầu", "Start")) {
                     beep()
@@ -437,17 +553,12 @@ struct ContentView: View {
             captcha = nil
             if r.ok {
                 password = ""
-                show(t("Đã đổi avatar!", "Avatar changed!"), true)
-                withAnimation(.spring()) { party = true }
-                Task {
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    withAnimation { party = false }
-                }
+                withAnimation(.spring()) { done = true }
             } else if r.code == "captcha_required", let h = r.handle,
                       let data = Data(base64Encoded: r.captcha_image ?? ""), let ui = UIImage(data: data) {
                 captcha = (h, ui)
             } else {
-                show((en ? messagesEn : messages)[r.code] ?? "Lỗi: \(r.code)", false)
+                show(message(r.code), false)
             }
         }
     }
