@@ -11,7 +11,7 @@ jobs:
       - run: cargo rustc --release --lib --target aarch64-apple-ios --crate-type staticlib
       - run: brew install xcodegen
       - run: cd ios && xcodegen
-      - run: xcodebuild -project ios/GarenaAvatar.xcodeproj -scheme GarenaAvatar -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: xcodebuild -project ios/GarenaAvatar.xcodeproj -scheme GarenaAvatar -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > log.txt || { grep 'error:' log.txt | sort -u | sed 's/^/::error::/'; exit 1; }
       - run: mkdir Payload && cp -R build/Build/Products/Release-iphoneos/GarenaAvatar.app Payload/ && zip -qr GarenaAvatar-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
