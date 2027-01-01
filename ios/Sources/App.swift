@@ -51,6 +51,16 @@ func prepare(_ raw: Data) -> Data? {
     return Data(bytes: out, count: n)
 }
 
+/// The crop editor already outputs an exact 512×512 PNG, so this just hands it to
+/// Rust for final validation/encoding (no extra auto-cropping needed).
+func finalizeCrop(_ png: Data) -> Data? {
+    var n = 0
+    let out = png.withUnsafeBytes { gat_prepare($0.bindMemory(to: UInt8.self).baseAddress, $0.count, &n) }
+    guard let out else { return nil }
+    defer { gat_free_bytes(out, n) }
+    return Data(bytes: out, count: n)
+}
+
 let sky = Color(red: 0.62, green: 0.85, blue: 1.0)
 let accent = Color(UIColor { $0.userInterfaceStyle == .dark
     ? UIColor(red: 0.55, green: 0.83, blue: 1, alpha: 1)
@@ -128,7 +138,12 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("en") private var en = false
     @AppStorage("theme") private var theme = 0
+    @AppStorage("logoIndex") private var logoIndex = 0
+    @AppStorage("rememberAccount") private var rememberAccount = false
+    @AppStorage("historyHidden") private var historyHidden = true
     @State private var copied = false
+    @State private var accounts = SavedAccounts.list()
+    @State private var history = HistoryStore.files()
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -138,7 +153,7 @@ struct SettingsView: View {
                     Button { beep(); dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title) }
                 }
                 VStack(spacing: 8) {
-                    Image(uiImage: bundleImage("logo.png") ?? UIImage()).resizable()
+                    Image(uiImage: bundleImage(logoFile(logoIndex)) ?? UIImage()).resizable()
                         .frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 24))
                     Text("Garena Avatar").font(.title3.bold())
                     Text("YOUNJ (YENIUOI) · iOS 1.0").font(.subheadline).foregroundStyle(.secondary)
@@ -158,6 +173,64 @@ struct SettingsView: View {
                         Text(en ? "Dark" : "Tối").tag(2)
                     }.pickerStyle(.segmented)
                     Text(en ? "Auto: dark from 18:00 to 07:00." : "Tự động: tối từ 18:00 đến 07:00.").font(.caption)
+                }.card()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(en ? "Logo" : "Biểu tượng").font(.headline)
+                    HStack(spacing: 16) {
+                        ForEach(0..<4, id: \.self) { i in
+                            Button { beep(); logoIndex = i } label: {
+                                VStack(spacing: 6) {
+                                    Image(uiImage: bundleImage(logoFile(i)) ?? UIImage()).resizable()
+                                        .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 16))
+                                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(logoIndex == i ? accent : .clear, lineWidth: 3))
+                                    Text(logoNames()[i]).font(.caption2).foregroundStyle(.primary)
+                                }
+                            }
+                        }
+                    }
+                }.card()
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle(en ? "Remember account name" : "Ghi nhớ tên tài khoản", isOn: $rememberAccount)
+                    Text(en ? "Only the account name is saved, after a successful change. The password is never saved."
+                            : "Chỉ lưu tên tài khoản sau khi đổi avatar thành công. KHÔNG bao giờ lưu mật khẩu.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if !accounts.isEmpty {
+                        ForEach(accounts, id: \.self) { name in
+                            HStack {
+                                Text(name)
+                                Spacer()
+                                Button { beep(); SavedAccounts.remove(name); accounts = SavedAccounts.list() } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                }
+                            }
+                        }
+                        Button(en ? "Clear all" : "Xoá tất cả") { beep(); SavedAccounts.clear(); accounts = [] }
+                            .font(.footnote).foregroundStyle(.red)
+                    }
+                }.card()
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(en ? "Change history" : "Lịch sử ảnh đã đổi").font(.headline)
+                        Spacer()
+                        Button { beep(); historyHidden.toggle() } label: {
+                            Image(systemName: historyHidden ? "eye.slash" : "eye")
+                        }
+                    }
+                    if history.isEmpty {
+                        Text(en ? "No photos yet." : "Chưa có ảnh nào.").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                            ForEach(history, id: \.self) { name in
+                                if let ui = HistoryStore.image(name) {
+                                    Image(uiImage: ui).resizable().scaledToFill()
+                                        .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 12))
+                                        .blur(radius: historyHidden ? 14 : 0)
+                                }
+                            }
+                        }
+                        Button(en ? "Clear history" : "Xoá lịch sử") { beep(); HistoryStore.clear(); history = [] }
+                            .font(.footnote).foregroundStyle(.red)
+                    }
                 }.card()
                 Label(en ? "Selling this app in any form is strictly forbidden." : "CẤM BUÔN BÁN DƯỚI MỌI HÌNH THỨC.",
                       systemImage: "hand.raised.fill")
@@ -180,6 +253,9 @@ struct SettingsView: View {
                     }.buttonStyle(MainButton())
                     Sticker(name: "heart", width: 110)
                 }.frame(maxWidth: .infinity).card()
+                Text("Copyright © 2027 Khổng Mạnh Yên. All rights reserved.")
+                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }.padding(18)
         }
         .tint(accent)
@@ -248,6 +324,9 @@ struct ContentView: View {
     @State private var shown = false
     @State private var toast: (text: String, good: Bool)?
     @State private var toastID = 0
+    @AppStorage("logoIndex") private var logoIndex = 0
+    @AppStorage("rememberAccount") private var rememberAccount = false
+    @State private var cropSource: UIImage?
 
     var body: some View {
         ZStack {
@@ -284,17 +363,32 @@ struct ContentView: View {
         .onAppear { withAnimation(.spring(response: 0.7).delay(0.1)) { shown = true } }
         .onChange(of: item) { picked in
             Task {
-                guard let raw = try? await picked?.loadTransferable(type: Data.self) else { return }
-                let out = await onBigStack { prepare(raw) }
-                withAnimation(.spring()) { image = out }
-                show(out == nil ? t("Không đọc được ảnh.", "Could not read the image.") : t("Ảnh đã sẵn sàng", "Image ready"), out != nil)
+                guard let raw = try? await picked?.loadTransferable(type: Data.self), let ui = UIImage(data: raw) else {
+                    show(t("Không đọc được ảnh.", "Could not read the image."), false)
+                    return
+                }
+                cropSource = ui
             }
+        }
+        .fullScreenCover(isPresented: Binding(get: { cropSource != nil }, set: { if !$0 { cropSource = nil } })) {
+            if let src = cropSource {
+                CropEditor(source: src, onDone: finishCrop, onCancel: { cropSource = nil })
+            }
+        }
+    }
+
+    func finishCrop(_ png: Data) {
+        cropSource = nil
+        Task {
+            let out = await onBigStack { finalizeCrop(png) }
+            withAnimation(.spring()) { image = out }
+            show(out == nil ? t("Ảnh không hợp lệ.", "Invalid image.") : t("Ảnh đã sẵn sàng", "Image ready"), out != nil)
         }
     }
 
     var topBar: some View {
         HStack(spacing: 10) {
-            Image(uiImage: bundleImage("logo.png") ?? UIImage())
+            Image(uiImage: bundleImage(logoFile(logoIndex)) ?? UIImage())
                 .resizable().frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 11))
             Text("YOUNJ (YENIUOI)").font(.system(.headline, design: .rounded).weight(.heavy))
             Spacer()
@@ -414,6 +508,17 @@ struct ContentView: View {
                 Button(t("Xác minh", "Verify")) { beep(); verify() }.buttonStyle(MainButton()).disabled(answer.isEmpty)
                 Button(t("Huỷ", "Cancel")) { beep(); gat_cancel(captcha.handle); self.captcha = nil }
             } else {
+                if !SavedAccounts.list().isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(SavedAccounts.list(), id: \.self) { name in
+                                Button(name) { beep(); account = name }
+                                    .font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 7)
+                                    .background(sky.opacity(0.22), in: Capsule())
+                            }
+                        }
+                    }
+                }
                 HStack {
                     Image(systemName: "person")
                     TextField(t("Tài khoản Garena", "Garena account"), text: $account)
@@ -508,9 +613,7 @@ struct ContentView: View {
     }
 
     var popup: some View {
-        ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
-            VStack(spacing: 12) {
+        VStack(spacing: 12) {
                 Sticker(name: "chao", width: 240, frames: 9).frame(height: 120)
                 Text("Welcome!").font(.system(.largeTitle, design: .rounded).weight(.heavy)).foregroundStyle(accent)
                 Text(t("Đổi avatar Garena trên iOS", "Garena avatar changer for iOS") + "\nAdmin: KHỔNG MẠNH YÊN").font(.headline)
@@ -520,10 +623,9 @@ struct ContentView: View {
                     beep()
                     withAnimation(.spring()) { welcome = false }
                 }.buttonStyle(MainButton())
-            }
-            .multilineTextAlignment(.center)
-            .padding(24).glass(34).padding(24)
         }
+        .multilineTextAlignment(.center)
+        .padding(24).glass(34).padding(24)
     }
 
     func show(_ text: String, _ good: Bool) {
@@ -560,6 +662,8 @@ struct ContentView: View {
             answer = ""
             captcha = nil
             if r.ok {
+                if rememberAccount { SavedAccounts.add(account.trimmingCharacters(in: .whitespaces)) }
+                if let image { HistoryStore.save(image) }
                 password = ""
                 withAnimation(.spring()) { done = true }
             } else if r.code == "captcha_required", let h = r.handle,
