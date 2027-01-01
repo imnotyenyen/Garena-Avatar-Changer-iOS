@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import MachO
 
 /// Best-effort check for dylib injection tools (Frida, Cydia Substrate, SSL Killswitch,
 /// libhooker and similar). None of these checks are unbeatable against a determined
