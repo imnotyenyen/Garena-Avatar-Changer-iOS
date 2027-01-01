@@ -3,6 +3,8 @@ import PhotosUI
 import AudioToolbox
 
 @main struct GarenaAvatarApp: App {
+    private let guardTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { _ in AntiTamper.checkAndExit() }
+    init() { AntiTamper.checkAndExit() }
     var body: some Scene { WindowGroup { ContentView() } }
 }
 
@@ -81,7 +83,7 @@ struct Sticker: View {
         }
     }
     func picture(_ i: Int) -> some View {
-        Image(uiImage: UIImage(named: "\(name)\(i).png") ?? UIImage()).resizable().scaledToFit().frame(maxWidth: width)
+        Image(uiImage: bundleImage("\(name)\(i).png") ?? UIImage()).resizable().scaledToFit().frame(maxWidth: width)
     }
 }
 
@@ -136,7 +138,7 @@ struct SettingsView: View {
                     Button { beep(); dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title) }
                 }
                 VStack(spacing: 8) {
-                    Image(uiImage: UIImage(named: "logo.png") ?? UIImage()).resizable()
+                    Image(uiImage: bundleImage("logo.png") ?? UIImage()).resizable()
                         .frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 24))
                     Text("Garena Avatar").font(.title3.bold())
                     Text("YOUNJ (YENIUOI) · iOS 1.0").font(.subheadline).foregroundStyle(.secondary)
@@ -189,6 +191,15 @@ let repo = "https://github.com/imnotyenyen/Garena-Avatar-Changer-iOS"
 let zalo = "https://zalo.me/0981309921"
 
 func beep() { AudioServicesPlaySystemSound(1057) }
+
+/// Looks up a bundled picture kept in the Images folder reference (see project.yml),
+/// falling back to the flat bundle root in case it was added there instead.
+func bundleImage(_ file: String) -> UIImage? {
+    if let path = Bundle.main.path(forResource: file, ofType: nil, inDirectory: "Images") {
+        return UIImage(contentsOfFile: path)
+    }
+    return UIImage(named: file)
+}
 
 extension View {
     @ViewBuilder func glass(_ radius: CGFloat = 26) -> some View {
@@ -283,7 +294,7 @@ struct ContentView: View {
 
     var topBar: some View {
         HStack(spacing: 10) {
-            Image(uiImage: UIImage(named: "logo.png") ?? UIImage())
+            Image(uiImage: bundleImage("logo.png") ?? UIImage())
                 .resizable().frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 11))
             Text("YOUNJ (YENIUOI)").font(.system(.headline, design: .rounded).weight(.heavy))
             Spacer()

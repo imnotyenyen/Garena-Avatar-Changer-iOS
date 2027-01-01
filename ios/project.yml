@@ -6,7 +6,11 @@ targets:
   GarenaAvatar:
     type: application
     platform: iOS
-    sources: [Sources, Assets.xcassets]
+    sources:
+      - path: Sources
+      - path: Resources/Images
+        type: folder
+      - path: Assets.xcassets
     info:
       path: Info.plist
       properties:
