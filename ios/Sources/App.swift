@@ -144,6 +144,7 @@ struct SettingsView: View {
     @State private var copied = false
     @State private var accounts = SavedAccounts.list()
     @State private var history = HistoryStore.files()
+    @State private var homeIcon = UIApplication.shared.alternateIconName
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -186,6 +187,21 @@ struct SettingsView: View {
                                     Text(logoNames()[i]).font(.caption2).foregroundStyle(.primary)
                                 }
                             }
+                        }
+                    }
+                }.card()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(en ? "Home Screen icon" : "Biểu tượng ngoài màn hình chính").font(.headline)
+                    Text(en ? "Changes the real app icon on your Home Screen, like Telegram Premium's icon picker."
+                            : "Đổi hẳn biểu tượng app ngoài màn hình chính, kiểu như bộ chọn icon của Telegram Premium.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            homeIconChoice(nil, en ? "Default" : "Mặc định", "logo.png")
+                            homeIconChoice("Sky", en ? "Sky" : "Mây", "iconSky.png")
+                            homeIconChoice("Rose", en ? "Rose" : "Hồng", "iconRose.png")
+                            homeIconChoice("Lilac", en ? "Lilac" : "Tím", "iconLilac.png")
+                            homeIconChoice("Peach", en ? "Peach" : "Đào", "iconPeach.png")
                         }
                     }
                 }.card()
@@ -260,6 +276,21 @@ struct SettingsView: View {
         }
         .tint(accent)
         .preferredColorScheme(dark ? .dark : .light)
+    }
+
+    func homeIconChoice(_ key: String?, _ label: String, _ preview: String) -> some View {
+        Button {
+            beep()
+            UIApplication.shared.setAlternateIconName(key) { _ in }
+            homeIcon = key
+        } label: {
+            VStack(spacing: 6) {
+                Image(uiImage: bundleImage(preview) ?? UIImage()).resizable()
+                    .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(homeIcon == key ? accent : .clear, lineWidth: 3))
+                Text(label).font(.caption2).foregroundStyle(.primary)
+            }
+        }
     }
 }
 

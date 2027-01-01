@@ -17,6 +17,20 @@ targets:
         CFBundleDisplayName: Garena Avatar
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleIcons:
+          CFBundleAlternateIcons:
+            Sky:
+              CFBundleIconFiles: [Sky29x29, Sky40x40, Sky60x60]
+              UIPrerenderedIcon: false
+            Rose:
+              CFBundleIconFiles: [Rose29x29, Rose40x40, Rose60x60]
+              UIPrerenderedIcon: false
+            Lilac:
+              CFBundleIconFiles: [Lilac29x29, Lilac40x40, Lilac60x60]
+              UIPrerenderedIcon: false
+            Peach:
+              CFBundleIconFiles: [Peach29x29, Peach40x40, Peach60x60]
+              UIPrerenderedIcon: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.younj.garenaavatar
