@@ -143,6 +143,7 @@ struct SettingsView: View {
     @AppStorage("historyHidden") private var historyHidden = true
     @AppStorage("hapticStrength") private var hapticStrength = 2
     @State private var copied = false
+    @State private var showQR = false
     @State private var accounts = SavedAccounts.list()
     @State private var history = HistoryStore.files()
     @State private var homeIcon = UIApplication.shared.alternateIconName
@@ -275,6 +276,11 @@ struct SettingsView: View {
                         UIPasteboard.general.string = "150313"
                         copied = true
                     }.buttonStyle(MainButton())
+                    Button { beep(); showQR = true } label: {
+                        Label(en ? "Show transfer QR" : "Xem QR chuyển khoản", systemImage: "qrcode")
+                            .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 10)
+                            .background(Color.primary.opacity(0.09), in: Capsule())
+                    }
                     Sticker(name: "heart", width: 110)
                 }.frame(maxWidth: .infinity).card()
                 Text("Copyright © 2027 Khổng Mạnh Yên. All rights reserved.")
@@ -282,6 +288,7 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity)
             }.padding(18)
         }
+        .sheet(isPresented: $showQR) { QRPopup() }
         .tint(accent)
         .preferredColorScheme(dark ? .dark : .light)
     }

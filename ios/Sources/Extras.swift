@@ -3,7 +3,7 @@ import SwiftUI
 /// Four original, hand-drawn gradient icons (no real people's photos — see chat).
 func logoFile(_ i: Int) -> String { "logo\(i).png" }
 func logoNames() -> [String] {
-    [t("Trời xanh", "Sky"), t("Hoàng hôn", "Sunset"), t("Đêm sao", "Starry night"), t("Bạc hà", "Mint")]
+    [t("Mây", "Sky"), t("Hồng", "Rose"), t("Tím", "Lilac"), t("Đào", "Peach")]
 }
 
 /// Saved Garena account *names* only — never the password. Stored as newline-joined
