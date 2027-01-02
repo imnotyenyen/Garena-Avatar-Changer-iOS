@@ -141,6 +141,7 @@ struct SettingsView: View {
     @AppStorage("logoIndex") private var logoIndex = 0
     @AppStorage("rememberAccount") private var rememberAccount = false
     @AppStorage("historyHidden") private var historyHidden = true
+    @AppStorage("hapticStrength") private var hapticStrength = 2
     @State private var copied = false
     @State private var accounts = SavedAccounts.list()
     @State private var history = HistoryStore.files()
@@ -157,7 +158,7 @@ struct SettingsView: View {
                     Image(uiImage: bundleImage(logoFile(logoIndex)) ?? UIImage()).resizable()
                         .frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 24))
                     Text("Garena Avatar").font(.title3.bold())
-                    Text("YOUNJ (YENIUOI) · iOS 1.0").font(.subheadline).foregroundStyle(.secondary)
+                    Text("YOUNJ (YENIUOI) · iOS 1.4").font(.subheadline).foregroundStyle(.secondary)
                     Text("Admin: Khổng Mạnh Yên").font(.headline)
                     Text(en ? "Change your Garena avatar right on your iPhone." : "Đổi avatar Garena ngay trên iPhone.")
                 }.frame(maxWidth: .infinity).card()
@@ -174,6 +175,13 @@ struct SettingsView: View {
                         Text(en ? "Dark" : "Tối").tag(2)
                     }.pickerStyle(.segmented)
                     Text(en ? "Auto: dark from 18:00 to 07:00." : "Tự động: tối từ 18:00 đến 07:00.").font(.caption)
+                    Text(en ? "Vibration on \"Change avatar\"" : "Độ rung khi bấm \"Đổi avatar\"").font(.headline).padding(.top, 4)
+                    Picker("", selection: $hapticStrength) {
+                        Text(en ? "Off" : "Tắt").tag(0)
+                        Text(en ? "Light" : "Nhẹ").tag(1)
+                        Text(en ? "Medium" : "Vừa").tag(2)
+                        Text(en ? "Heavy" : "Mạnh").tag(3)
+                    }.pickerStyle(.segmented)
                 }.card()
                 VStack(alignment: .leading, spacing: 10) {
                     Text(en ? "Logo" : "Biểu tượng").font(.headline)
@@ -298,6 +306,15 @@ let repo = "https://github.com/imnotyenyen/Garena-Avatar-Changer-iOS"
 let zalo = "https://zalo.me/0981309921"
 
 func beep() { AudioServicesPlaySystemSound(1057) }
+
+/// 0 = off, 1 = light, 2 = medium, 3 = heavy. Used only on the "Đổi avatar" button,
+/// as asked, and adjustable from Settings.
+func hapticBump() {
+    let level = UserDefaults.standard.object(forKey: "hapticStrength") as? Int ?? 2
+    guard level > 0 else { return }
+    let style: UIImpactFeedbackGenerator.FeedbackStyle = level == 1 ? .light : level == 2 ? .medium : .heavy
+    UIImpactFeedbackGenerator(style: style).impactOccurred()
+}
 
 /// Looks up a bundled picture kept in the Images folder reference (see project.yml),
 /// falling back to the flat bundle root in case it was added there instead.
@@ -563,7 +580,7 @@ struct ContentView: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button { beep(); reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                 }.field()
-                Button(t("Đổi avatar", "Change avatar")) { beep(); submit() }
+                Button(t("Đổi avatar", "Change avatar")) { beep(); hapticBump(); submit() }
                     .buttonStyle(MainButton())
                     .disabled(image == nil || account.isEmpty || password.isEmpty || busy)
             }
@@ -624,14 +641,11 @@ struct ContentView: View {
     }
 
     var celebration: some View {
-        ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
-            VStack(spacing: 14) {
-                Sticker(name: "party", width: 230).modifier(Floating())
-                Text(t("Đã đổi avatar! 🎉", "Avatar changed! 🎉")).font(.title2.bold())
-                Button("OK") { beep(); withAnimation { done = false } }.buttonStyle(MainButton())
-            }.padding(24).glass(34).padding(28)
-        }
+        VStack(spacing: 14) {
+            Sticker(name: "party", width: 230).modifier(Floating())
+            Text(t("Đã đổi avatar! 🎉", "Avatar changed! 🎉")).font(.title2.bold())
+            Button("OK") { beep(); withAnimation { done = false } }.buttonStyle(MainButton())
+        }.padding(24).glass(34).padding(28)
     }
 
     @ViewBuilder var toastView: some View {
